@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #141414;
+  --color-surface: #181818;
+  --color-surface-2: #222222;
+  --color-primary: #E50914;
+  --color-primary-hover: #b20710;
+  --color-accent: #38bdf8;
+  --color-text: #FFFFFF;
+  --color-text-muted: #8C8C8C;
+  --color-border: #333333;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  /* Momentum scrolling on mobile */
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Netflix-style row scrollbar — hidden but touch-drag functional */
+.row-scroll {
+  scrollbar-width: thin;
+  -ms-overflow-style: auto;
+  scroll-behavior: smooth;
+}
+.row-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.row-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.row-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+}
+.row-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+/* Fade scrollbar when not interacting */
+.row-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* Hide scrollbars on touch rails while keeping scroll behaviour */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Prevent hero banner content clipping */
+.hero-content {
+  position: relative;
+  z-index: 10;
+  isolation: isolate;
+}
+
+/* Player controls overlay — ensure clickable area not clipped */
+.player-controls-overlay {
+  isolation: isolate;
+}
+
+/* Fullscreen video support */
+:fullscreen .bg-bg,
+:-webkit-full-screen .bg-bg,
+:-moz-full-screen .bg-bg {
+  background-color: #000 !important;
+}
+:fullscreen video,
+:-webkit-full-screen video,
+:-moz-full-screen video {
+  width: 100vw !important;
+  height: 100vh !important;
+  object-fit: contain;
+}

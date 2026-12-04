@@ -1,25 +1,41 @@
-.gradle/
-build/
-**/build/
-.kotlin/
-!gradle/wrapper/gradle-wrapper.jar
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
 
-# Android Studio / IntelliJ
+# Next.js / web builds
+.next/
+out/
+.vercel/
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local environment / secrets
+.env
+.env.local
+.env.*.local
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Android / Gradle
+.gradle/
+.kotlin/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
 *.iml
 .idea/
 captures/
 .cxx/
 .externalNativeBuild/
-
-# Local machine configuration (SDK path, signing info, secrets)
-local.properties
-keystore.properties
-*.jks
-*.keystore
-.env
-opencode-termux.sh
-
-# Build output
 *.apk
 *.aab
 *.ap_
@@ -27,10 +43,7 @@ opencode-termux.sh
 *.class
 output-metadata.json
 
-# Staged release/debug APKs land here (see stageDebugApk / stageReleaseApk)
-dist/
-
-# Python link-finder tool
+# Tool caches
 tools/__pycache__/
 
 # OS / logs

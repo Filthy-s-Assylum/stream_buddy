@@ -1,72 +1,107 @@
-# Stream Buddy
+# FlameTV + Stream Buddy
 
-An Android privacy-aware media library, cache-first player, offline downloader, and BitTorrent streamer.
-
-Stream Buddy lets you organize titles you own or are authorised to stream, attach your own magnet link, `.torrent` file, HTTP(S)/HLS/DASH link, or local media file, and play or cache them locally behind a fail-closed VPN gate.
+One streaming product: **FlameTV is built into the Stream Buddy Android app**,
+with the FlameTV web server and worker living in the same repository.
 
 ```
-Library / Browser / Intent ──▶ Source attached (encrypted in Room)
-                                  ├──▶ HTTP / HLS / DASH ──▶ OkHttp + NetworkGuard ──▶ PlaybackCache / Offline Downloads
-                                  └──▶ Magnet / .torrent  ──▶ LibtorrentEngine (libtorrent4j) ──▶ LoopbackServer (127.0.0.1)
-                                                                                                      ▼
-                                                                                     PlayerEngine (Media3 ExoPlayer)
+apps/
+  android/   Stream Buddy — the installable streaming app
+             (Kotlin, Compose, Media3, libtorrent4j, FlameTV web surface)
+  web/       FlameTV — Next.js server rendered inside the app's FlameTV tab
+  worker/    FlameTV — FastAPI ingestion and AI worker
+docs/        Shared and FlameTV documentation
+migrations/  Plain PostgreSQL migrations
 ```
 
-## Architecture & active modules
+## How the single app fits together
 
-| Area | Implementation |
-| --- | --- |
-| **Navigation shell** | `MainActivity` + `ui/App.kt` (`StreamBuddyRoot`) with five tabs: **Library** (including a **My Library / Latest · TMDB** switcher with `DiscoverScreen` and `CatalogDetailScreen`), **Browser**, **Apps**, **Storage**, **Settings**, plus detail, add-title (TMDB search, custom title, `.torrent` import & creation), player views, and an active mini-player bar. Includes Android TV Leanback launcher/banner support (`tv_banner.xml`), deep links (`streambuddy://queue`, `library`, `discover`, `latest`, `browser`, `apps`, `storage`, `player`, `settings`), `magnet:` links, `video/*`, `audio/*`, and `application/x-bittorrent` `ACTION_VIEW` intents, and `ACTION_SEND` text shares. |
-| **Encrypted persistence** | `AppCrypto` / `SecurePreferences` (Android Keystore AES-256-GCM) + `SettingsStore` (`stream_buddy_settings`) + Room v4 `AppDb` (`SecretConverters` encrypts user titles/URLs/session names). `android:allowBackup="false"` prevents device-bound ciphertext backups. |
-| **VPN gate & networking** | `VpnMonitor` tracks the app's active network + VPN capabilities (`registerNetworkCallback` + `registerDefaultNetworkCallback`). `NetworkPolicy` / `NetworkGuard` enforce fail-closed blocking across `Http.client`, `Http.mediaClient`, `TmdbClient`, `MotnClient`, `PosterLoader`, `PageLinkScraper`, `BrowserDownloads`, `Downloads`, `PreCacheEngine`, `PreCacheWorker`, `SmartPrefetchWorker`, `PlayerEngine`, and `TorrentManager`. |
-| **Playback & background session** | `PlayerEngine` owns `ExoPlayer`, `MediaSession` (bound via `MediaController` to `PlaybackService` for foreground notifications, media-button dispatch, and background playback), `TunableLoadControl` (dynamic min/max buffer bounds), `PlaybackCache` (`DynamicLruEvictor`, configurable budget), and `PlaybackAnalytics`. `PlayerScreen` provides seek scrubbing, `0.5x–2.0x` playback speed, audio & subtitle track selection (with preferred-language auto-selection), multi-file torrent episode/quality switching, live stats, and an optional 5-second next-episode/file autoplay countdown. |
-| **Adaptive optimizer & smart pre-cache** | `OptimizerRuntime` + `OptimizerCore` score stall risk (`RULES` baseline or on-device `LogisticStallModel`) and tune buffer targets / adaptive bitrate caps. `LibraryPreCacher` + `SmartPrefetch` + `SmartPrefetchWorker` train on recorded watch history via `PrefetchPredictor`, rank Library HTTP/HLS sources, and pre-cache segments directly into `PlaybackCache` via `PreCacheEngine`. |
-| **Offline downloads** | `Downloads` + `SbDownloadService` keep offline HLS/DASH/MP4 downloads in a separate `NoOpCacheEvictor` `SimpleCache` routed through `OkHttpDataSource` + `Http.mediaClient` (`NetworkGuard` + HTTPS downgrade protection), with per-item Pause, Resume, Retry, Remove, Wi-Fi-only gating, and automatic pause on VPN drop. |
-| **BitTorrent streaming & creation** | `TorrentManager` + `LibtorrentEngine` (`libtorrent4j`, forced peer encryption, LSD disabled) + `TorrentFilePolicy` (safe path canonicalization, quality-aware main file choice, multi-file selection, `Priority.IGNORE` on disallowed files) + `TorrentPieceWindow` + `LoopbackServer` (loopback `127.0.0.1` with 256-bit constant-time route token and verified-range blocking). Supports `.torrent` import and `.torrent` creation from local videos into persistent `torrents/meta/` storage. |
-| **Malware & quarantine** | `SecurityCenter`, `MalwareScanner`, and `QuarantineStore` inspect downloaded/torrent/browser files and isolate threats into an app-private non-executable quarantine directory before playback. |
-| **In-app browser, apps & metadata** | `BrowserScreen`, `PageLinkScraper`, `BrowserDownloads`, `AppsScreen` (launcher for installed streaming apps), `DiscoverRepository` (`In cinemas`, `On the air`, `Upcoming`, `Trending`), `TorrentIndexClient` (on-demand YTS/EZTV magnet lookup with redirect protection and pinned hosts), `TorrentDownloadManager` (VPN-gated offline magnet downloader), `TmdbClient` (redirect-disabled, pinned host), `MotnClient` (redirect-disabled, pinned host), and `PosterLoader` (`image.tmdb.org` only, bounded streaming). |
-| **Standalone Python utility** | `tools/find_playable_links.py` extracts playable links from HTML documents (`python3 tools/find_playable_links.py --self-test`). |
+The Android app is the one users install. It keeps its native library, player,
+offline downloads, BitTorrent streaming and VPN gate, and adds a **FlameTV**
+tab that presents the FlameTV catalogue, search, watchlist, login and web
+player inside the app. Login cookies persist between launches.
 
-## Honest limitations
+FlameTV is server-rendered (Next.js + Postgres), so it is delivered from a
+reachable web server rather than duplicated as static Android assets:
 
-* **VPN enforcement is app-level.** `VpnMonitor` verifies that Android's active route for Stream Buddy is a `TRANSPORT_VPN` network before sending requests or starting/continuing torrent traffic; the user supplies the device VPN.
-* **DRM services are not cached or decrypted.** Widevine/FairPlay/PlayReady streams cannot be pre-cached or stripped; the **Apps** tab opens installed streaming apps directly.
-* **Legacy queue modules.** Earlier `QueueScreen`, `MainViewModel`, `StreamRepository`, `TorrentEngine` (`jlibtorrent`), and `PreCacheWorker` remain in source for compatibility with `SmokeTest` and existing unit tests while active UI flows use `LibraryRepository`, `LibraryPreCacher`, `PlaybackCache`, and `TorrentManager` (`libtorrent4j`).
+1. Run/deploy `apps/web` (and `apps/worker` for ingestion/AI jobs).
+2. Point the Android app at it with `FLAMETV_URL` at build time or the
+   **Settings → FlameTV URL** field at runtime.
+3. Open the **FlameTV** tab. The app handles back navigation, reloads, login
+   cookies and HTML5 fullscreen video.
 
-## Build & CI
-
-Requirements: JDK 17, Android SDK Platform 35 + Build-Tools 35 (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`).
+Example local setup:
 
 ```bash
-# Optional local debug API keys (never committed):
-cp .env.example .env
+# Terminal 1: FlameTV web server
+cd apps/web
+npm install
+cp .env.example .env.local   # fill in Postgres/JWT values
+npm run dev
 
-# Point Gradle at your Android SDK:
-echo "sdk.dir=$HOME/Android/Sdk" > local.properties
-
-# Run pure-JVM unit tests:
+# Terminal 2: Android app, pointing at the server
+cd apps/android
+# Emulator -> host machine:
+echo "FLAMETV_URL=http://10.0.2.2:3000" >> .env
+# Or a phone running the web server in Termux:
+# echo "FLAMETV_URL=http://127.0.0.1:3000" >> .env
 ./gradlew testDebugUnitTest
-
-# Run lint and assemble debug APK:
-./gradlew lintDebug assembleDebug
-
-# Stage a signed release APK into dist/ (requires RELEASE_STORE_* for non-debug signing):
-./gradlew :app:verifyReleaseSigned
+./gradlew :app:stageDebugApk    # copies the APK to apps/android/dist/
 ```
 
-GitHub Actions workflows:
+The URL can also be changed after installation in Settings, so a release build
+does not need to embed a deployment address.
 
-* `.github/workflows/android.yml` — runs `testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`, `assembleDebug`, and `assembleRelease bundleRelease` on pushes/PRs to `main` (and optional emulator `SmokeTest` on dispatch).
-* `.github/workflows/android-debug.yml` — builds and uploads `dist/stream-buddy-debug-v*.apk` (`stream-buddy-debug-apk`).
-* `.github/workflows/android-release.yml` — runs on `v*` tags or dispatch, verifies release signing (`CN=Android Debug` is rejected on tagged releases), and attaches the APK to GitHub Releases.
+### Stream Buddy (`apps/android`)
 
-## Tests
+An Android privacy-aware media library, cache-first player, offline downloader,
+BitTorrent streamer, and FlameTV client. It keeps user-attached sources
+encrypted in Room, routes traffic through an app-level VPN gate, and plays or
+caches content with Media3.
 
-Pure-JVM unit tests live in `app/src/test/java/com/streambuddy/app/`:
+Requirements: JDK 17, Android SDK Platform 35 + Build-Tools 35. Put
+`sdk.dir=/path/to/Android/Sdk` in `apps/android/local.properties` (or set
+`ANDROID_HOME`). See [`apps/android/README.md`](apps/android/README.md) for the
+full architecture, limitations, and CI notes.
 
-* Security & cryptography: `AesGcmCipherTest`, `MalwareScannerTest`, `SettingsRepositoryTest`
-* Parsing, filtering & torrent safety: `MagnetTest`, `MagnetLinkTest`, `HttpRangeTest`, `TorrentFilePolicyTest`, `TorrentPieceWindowTest`, `LoopbackServerTest`
-* Streaming, routing & browser: `PageLinkScraperTest`, `HlsPlaylistParserTest`, `DrmDetectorTest`, `PrefetchPlannerTest`, `StreamUrlTest`, `StreamKindTest`, `SharedLinkTest`
-* Optimizer, settings & metadata: `AppSettingsTest`, `LibraryFiltersTest`, `OptimizerCoreTest`, `TmdbImagesTest`, `PrefetchPredictorTest`, `SeriesMatcherTest`, `FormatTest`, `FmtTest`
+### FlameTV web (`apps/web`)
 
-Instrumented smoke tests live in `app/src/androidTest/java/com/streambuddy/app/SmokeTest.kt`.
+FlameTV's Next.js application: catalogue, search, watchlist, downloads, auth,
+and the multi-source playback UI backed by plain PostgreSQL.
+
+```bash
+cd apps/web
+npm install
+cp .env.example .env.local   # fill in DATABASE_URL / JWT_SECRET
+npm run migrate              # applies migrations/ to DATABASE_URL
+npm run verify:sources       # HEAD-check every seeded source
+npm run dev
+```
+
+The catalogue is preloaded by `migrations/008_library_sources.sql` with
+public-domain and Creative Commons titles, descriptions, posters, HTTP(S), HLS
+and magnet sources. Playback downloads run on the same device as the app.
+
+### FlameTV worker (`apps/worker`)
+
+FastAPI service for ingestion and AI jobs (embeddings, summaries, captions).
+It talks to the same PostgreSQL database with psycopg.
+
+```bash
+cd apps/worker
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env         # fill in DATABASE_URL / OpenAI values
+uvicorn main:app --reload
+```
+
+Database schema lives in [`migrations/`](migrations/); apply migrations in
+order. FlameTV product notes are in [`docs/`](docs/).
+
+## CI
+
+- `.github/workflows/android.yml` — unit tests, lint, instrumentation-test
+  compilation, debug/release builds for `apps/android`.
+- `.github/workflows/android-debug.yml` — debug APK artifact.
+- `.github/workflows/android-release.yml` — signed release APK on `v*` tags.
+
+Android workflow steps run with `apps/android` as their working directory.

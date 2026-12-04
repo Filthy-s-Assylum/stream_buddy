@@ -17,6 +17,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/android
 
     steps:
       - name: Check out source
@@ -50,6 +53,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: stream-buddy-debug-apk
-          path: dist/*.apk
+          path: apps/android/dist/*.apk
           if-no-files-found: error
           retention-days: 14

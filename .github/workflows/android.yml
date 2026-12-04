@@ -18,6 +18,9 @@ jobs:
     name: Build & test
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/android
 
     steps:
       - name: Checkout
@@ -125,7 +128,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: stream-buddy-ci-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
       - name: Upload release APK + AAB
@@ -134,8 +137,8 @@ jobs:
         with:
           name: stream-buddy-release
           path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+            apps/android/app/build/outputs/apk/release/*.apk
+            apps/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
 
       - name: Upload test + lint reports
@@ -144,8 +147,8 @@ jobs:
         with:
           name: reports
           path: |
-            app/build/reports/tests/**
-            app/build/reports/lint-results-debug.html
+            apps/android/app/build/reports/tests/**
+            apps/android/app/build/reports/lint-results-debug.html
           if-no-files-found: warn
 
   emulator:
@@ -154,6 +157,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/android
 
     steps:
       - name: Checkout
