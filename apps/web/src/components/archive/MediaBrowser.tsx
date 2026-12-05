@@ -1,9 +1,14 @@
 "use client"
 
 import Image from "next/image"
+import dynamic from "next/dynamic"
 import { useState, type FormEvent } from "react"
 import { ExternalLink, Film, Loader2, Play, Search, ShieldCheck } from "lucide-react"
-import { TorrentStreamPanel } from "@/components/player/TorrentStreamPanel"
+
+const TorrentStreamPanel = dynamic(
+  () => import("@/components/player/TorrentStreamPanel").then((module) => module.TorrentStreamPanel),
+  { ssr: false }
+)
 
 interface ArchiveSearchItem {
   identifier: string

@@ -88,6 +88,7 @@ export function useTorrentPlayback(
       return
     }
 
+    const activeTorrentId = torrentId
     let cancelled = false
     let client: InstanceType<typeof import("webtorrent").default> | null = null
     let server: WebTorrentServer | null = null
@@ -110,7 +111,7 @@ export function useTorrentPlayback(
     })
 
     async function start() {
-      if (!isSupportedTorrentId(torrentId)) {
+      if (!isSupportedTorrentId(activeTorrentId)) {
         fail(new Error("Only valid magnet links and Internet Archive torrent files are supported."))
         return
       }
@@ -134,7 +135,7 @@ export function useTorrentPlayback(
         client.on("error", fail)
         server = client.createServer({ controller: registration })
 
-        client.add(torrentId, (torrent) => {
+        client.add(activeTorrentId, (torrent) => {
           if (cancelled) return
           snapshotRef.current = torrent
           torrent.on("error", fail)
@@ -160,7 +161,7 @@ export function useTorrentPlayback(
               progress: torrent.progress,
               peers: torrent.numPeers,
               downloadSpeed: torrent.downloadSpeed,
-              magnetUri: torrent.magnetURI || (torrentId.startsWith("magnet:") ? torrentId : null),
+              magnetUri: torrent.magnetURI || (activeTorrentId.startsWith("magnet:") ? activeTorrentId : null),
               fileName: file.name.split("/").pop() ?? file.name,
               error: null,
             }))

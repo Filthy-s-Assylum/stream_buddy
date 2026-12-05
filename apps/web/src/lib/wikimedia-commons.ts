@@ -154,5 +154,7 @@ export async function getWikimediaCommonsItem(pageId: string): Promise<ArchiveIt
     licenseLabel: license?.label ?? null,
     playbackUrl: playable ? playbackUrl : null,
     playable,
+    torrentUrl: null,
+    torrentFilePath: null,
   }
 }
