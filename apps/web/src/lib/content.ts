@@ -1,6 +1,6 @@
 import { query, queryWithUser } from "@/lib/db/pool"
 import { aiEnabled, cosineSimilarity, embedText } from "@/lib/ai"
-import type { Content, ContentSource, ContentType } from "@/types"
+import type { Content, ContentSource, ContentType, LiveChannel, EpgEntry } from "@/types"
 
 /**
  * Shared catalogue helpers, modelled on the NETFLY scan in
@@ -17,6 +17,8 @@ export const CONTENT_COLUMNS = `id, source_hash, title, description, type, licen
 export type CatalogSort = "newest" | "oldest" | "rating" | "title"
 
 export type CatalogType = ContentType | "all"
+
+export type CollectionTab = "home" | "movie" | "series" | "anime" | "kids"
 
 export interface CatalogFilters {
   type?: CatalogType | null
@@ -315,4 +317,138 @@ export async function getRelated(
     [contentId, type, limit]
   )
   return rows.map(mapContent)
+}
+
+/** Live IPTV channels + current EPG entries, modelled on NETFLY /channels & /epgs APIs. */
+export interface LiveData {
+  channels: LiveChannel[]
+  epg: EpgEntry[]
+}
+
+export async function getLiveData(): Promise<LiveData> {
+  const channels = await query<any>(
+    `SELECT id, slug, name, group_title, logo, epg_id, stream_url, is_active, sort_order, created_at, updated_at
+     FROM live_channels
+     WHERE is_active = true
+     ORDER BY sort_order`
+  )
+  const epg = await query<any>(
+    `SELECT id, channel_id, title, description, starts_at, ends_at, created_at, updated_at
+     FROM epg_entries
+     ORDER BY channel_id, starts_at`
+  )
+
+  return {
+    channels: channels.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      group_title: row.group_title,
+      logo: row.logo,
+      epg_id: row.epg_id,
+      stream_url: row.stream_url,
+      is_active: row.is_active,
+      sort_order: row.sort_order,
+      created_at: row.created_at,
+      updated_at: row.updated_at
+    })),
+    epg: epg.map((row) => ({
+      id: row.id,
+      channel_id: row.channel_id,
+      title: row.title,
+      description: row.description,
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+      created_at: row.created_at,
+      updated_at: row.updated_at
+    }))
+  }
+}
+
+export interface CollectionRow {
+  id: string
+  slug: string
+  title: string
+  subtitle?: string | null
+  tab: string
+  sort_order: number
+  more_path?: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  items: Content[]
+}
+
+export interface EpisodeRow {
+  id: string
+  content_id: string
+  season: number
+  episode: number
+  title: string
+  description?: string | null
+  still_url?: string | null
+  runtime_seconds?: number | null
+  hls_url?: string | null
+  stream_url?: string | null
+  magnet_url?: string | null
+  caption_url?: string | null
+  caption_languages?: string[]
+  air_date?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export async function getCollectionRows(
+  tab: "home" | "movie" | "series" | "anime" | "kids",
+  limit = 24
+): Promise<CollectionRow[]> {
+  try {
+    const collections = await query<any>(
+      `SELECT id, slug, title, subtitle, tab, sort_order, more_path, is_active, created_at, updated_at
+       FROM collections
+       WHERE is_active = true AND tab = $1
+       ORDER BY sort_order
+       LIMIT 20`,
+      [tab]
+    )
+
+    const result: CollectionRow[] = []
+    for (const c of collections) {
+      const items = await query<any>(
+        `SELECT ci.content_id, ci.sort_order, c.id, c.source_hash, c.title, c.description, c.type, c.license, c.source_url,
+               c.poster, c.backdrop_url, c.attribution, c.duration_minutes, c.rating, c.year,
+               c.genres, c.tags, c.mood, c.magnet_url, c.hls_url, c.stream_url,
+               c.caption_url, c.caption_languages, c.is_reported, c.is_removed, c.created_at, c.updated_at
+         FROM collection_items ci
+         JOIN content c ON c.id = ci.content_id
+         WHERE ci.collection_id = $1 AND c.is_removed = false
+         ORDER BY ci.sort_order
+         LIMIT $2`,
+        [c.id, limit]
+      )
+      result.push({
+        ...c,
+        items: items.map(mapContent)
+      })
+    }
+    return result
+  } catch {
+    return []
+  }
+}
+
+export async function getEpisodes(contentId: string): Promise<EpisodeRow[]> {
+  try {
+    return await query<any>(
+      `SELECT id, content_id, season, episode, title, description, still_url, runtime_seconds,
+              hls_url, stream_url, magnet_url, caption_url, caption_languages, air_date,
+              created_at, updated_at
+       FROM episodes
+       WHERE content_id = $1
+       ORDER BY season, episode`,
+      [contentId]
+    )
+  } catch {
+    return []
+  }
 }

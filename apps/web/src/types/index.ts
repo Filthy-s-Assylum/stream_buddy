@@ -1,4 +1,4 @@
-export type ContentType = "movie" | "series" | "anime"
+export type ContentType = "movie" | "series" | "anime" | "kids"
 
 export type SourceKind = "hls" | "http" | "https" | "torrent"
 
@@ -125,4 +125,47 @@ export interface Takedown {
   reviewed_by?: string | null
   reviewed_at?: string | null
   content_id?: string | null
+}
+
+export interface LiveChannel {
+  id: string
+  slug: string
+  name: string
+  group_title?: string | null
+  logo?: string | null
+  epg_id?: string | null
+  stream_url: string
+  is_active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface EpgEntry {
+  id: string
+  channel_id: string
+  title: string
+  description?: string | null
+  starts_at: string
+  ends_at: string
+  created_at: string
+}
+
+export interface Episode {
+  id: string
+  content_id: string
+  season: number
+  episode: number
+  title: string
+  description?: string | null
+  still_url?: string | null
+  runtime_seconds?: number | null
+  hls_url?: string | null
+  stream_url?: string | null
+  magnet_url?: string | null
+  caption_url?: string | null
+  caption_languages?: string[]
+  air_date?: string | null
+  created_at: string
+  updated_at: string
 }
