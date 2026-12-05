@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // WebTorrent pulls in native/optional Node modules; loading it through
-  // Node's own resolver keeps it out of the bundler.
-  serverExternalPackages: ["webtorrent"],
   turbopack: {
     root: __dirname,
     rules: {
@@ -14,7 +11,10 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    domains: [],
+    remotePatterns: [
+      { protocol: "https", hostname: "archive.org", pathname: "/services/img/**" },
+      { protocol: "https", hostname: "upload.wikimedia.org", pathname: "/**" },
+    ],
   },
   async headers() {
     return [

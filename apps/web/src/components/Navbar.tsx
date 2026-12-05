@@ -3,13 +3,14 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Search, User, Play, Home, Film, Tv, Download, LogOut, Cpu } from "lucide-react"
+import { Search, User, Play, Home, Film, Tv, Download, LogOut, Cpu, Archive } from "lucide-react"
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
   { href: "/movies", label: "Movies", icon: Film },
   { href: "/series", label: "Series", icon: Tv },
   { href: "/anime", label: "Anime", icon: Play },
+  { href: "/archive", label: "Open Archive", icon: Archive },
 ]
 
 function isActive(pathname: string, href: string) {
@@ -88,6 +89,16 @@ export default function Navbar() {
             }`}
           >
             <Search size={19} />
+          </Link>
+          <Link
+            href="/archive"
+            aria-label="Open public-domain archive"
+            title="Open public-domain archive"
+            className={`rounded-md p-2 transition md:hidden ${
+              isActive(pathname, "/archive") ? "bg-[#E50914]/20 text-red-300" : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Archive size={19} />
           </Link>
           <Link
             href="/downloads"
