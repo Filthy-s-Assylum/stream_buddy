@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Search, User, Play, Home, Film, Tv, Download, LogOut } from "lucide-react"
+import { Search, User, Play, Home, Film, Tv, Download, LogOut, Cpu } from "lucide-react"
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
@@ -66,6 +66,17 @@ export default function Navbar() {
               </Link>
             )
           })}
+          {session?.user?.role === "admin" && (
+            <Link
+              href="/workers"
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition ${
+                isActive(pathname, "/workers") ? "bg-[#E50914]/20 text-red-300" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <Cpu size={17} aria-hidden="true" />
+              <span>Workers</span>
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
