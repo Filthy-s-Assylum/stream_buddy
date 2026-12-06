@@ -15,6 +15,17 @@ const initialSources: SourceOption[] = [
 export default function WorkerSettingsPage() {
   const [sources, setSources] = useState(initialSources)
   const [saved, setSaved] = useState(false)
+  const [crawlStatus, setCrawlStatus] = useState<string | null>(null)
+  async function triggerCrawl() {
+    setCrawlStatus("Starting…")
+    try {
+      const base = process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:8000"
+      const res = await fetch(`${base}/ingest/crawl`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domain: "example.com", max_pages: 25 }) })
+      setCrawlStatus(res.ok ? "Crawl queued" : `Failed (${res.status})`)
+    } catch (e) {
+      setCrawlStatus("Error reaching worker")
+    }
+  }
 
   function toggleSource(id: string) {
     setSources((current) => current.map((source) => source.id === id ? { ...source, enabled: !source.enabled } : source))
@@ -75,6 +86,8 @@ export default function WorkerSettingsPage() {
           <button type="button" onClick={resetSettings} className="inline-flex min-h-11 items-center justify-center gap-2 self-start text-sm text-text-muted transition hover:text-text"><RotateCcw size={15} aria-hidden="true" /> Reset choices</button>
           <div className="flex items-center gap-3">
             {saved && <span role="status" className="inline-flex items-center gap-1.5 text-sm text-accent"><Check size={15} aria-hidden="true" /> Saved for this page session</span>}
+            <button type="button" onClick={triggerCrawl} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm font-semibold text-text transition hover:bg-surface-2">Trigger crawl</button>
+            {crawlStatus && <span className="text-sm text-text-muted">{crawlStatus}</span>}
             <button type="button" onClick={() => setSaved(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"><Save size={16} aria-hidden="true" /> Apply choices</button>
           </div>
         </div>
