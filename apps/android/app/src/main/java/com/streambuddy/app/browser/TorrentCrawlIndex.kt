@@ -2,13 +2,16 @@ package com.streambuddy.app.browser
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lightweight crawler + in-memory index for torrent sites.
  *
- * Crawls a single page (no recursive link following) for magnet/torrent links
- * and keeps them in an in-memory index keyed by the source URL. Search is a
+ * Crawls a page (and, recursively, linked pages up to [maxDepth]) collecting
+ * magnet/torrent links, and keeps them in an in-memory index. Search is a
  * simple case-insensitive substring match over titles/urls.
  */
 object TorrentCrawlIndex {
@@ -16,14 +19,52 @@ object TorrentCrawlIndex {
 
     private val index = ConcurrentHashMap<String, MutableList<Entry>>()
 
-    suspend fun crawl(pageUrl: String): List<ScrapedLink> = withContext(Dispatchers.IO) {
+    suspend fun crawl(startUrl: String, maxDepth: Int = 1): List<ScrapedLink> = withContext(Dispatchers.IO) {
+        val client = OkHttpClient()
+        val visited = mutableSetOf<String>()
+        val collected = mutableListOf<ScrapedLink>()
+        val queue = ArrayDeque<Pair<String, Int>>()
+        queue.add(startUrl to 0)
+        while (queue.isNotEmpty()) {
+            val (url, depth) = queue.removeFirst()
+            if (!visited.add(url)) continue
+            val links = fetchLinks(client, url)
+            val magnets = links.filter { it.kind == ScrapedKind.MAGNET || it.kind == ScrapedKind.TORRENT }
+            collected.addAll(magnets)
+            val bucket = index.getOrPut(url) { mutableListOf() }
+            bucket.clear()
+            magnets.forEach { bucket.add(Entry(url, it)) }
+            if (depth < maxDepth) {
+                links.filter { it.kind != ScrapedKind.MAGNET && it.kind != ScrapedKind.TORRENT }
+                // follow same-origin navigation links
+                extractNavLinks(client, url).forEach { next ->
+                    if (next !in visited) queue.add(next to depth + 1)
+                }
+            }
+        }
+        collected
+    }
+
+    private fun fetchLinks(client: OkHttpClient, pageUrl: String): List<ScrapedLink> {
+        return PageLinkScraper.scrape(pageUrl).getOrElse { emptyList() }
+    }
+
+    private fun extractNavLinks(client: OkHttpClient, pageUrl: String): List<String> {
         val req = Request.Builder().url(pageUrl).build()
-        val links = PageLinkScraper.scrape(pageUrl).getOrElse { emptyList() }
-            .filter { it.kind == ScrapedKind.MAGNET || it.kind == ScrapedKind.TORRENT }
-        val bucket = index.getOrPut(pageUrl) { mutableListOf() }
-        bucket.clear()
-        links.forEach { bucket.add(Entry(pageUrl, it)) }
-        links
+        val html = client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
+        }
+        val base = URL(pageUrl)
+        val hrefRegex = Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        return hrefRegex.findAll(html).mapNotNull { m ->
+            val raw = m.groupValues[1]
+            try {
+                val resolved = URL(base, raw).toString()
+                if (resolved.startsWith(base.protocol + "://" + base.host)) resolved else null
+            } catch (e: Exception) {
+                null
+            }
+        }.distinct().take(20)
     }
 
     fun search(query: String): List<Entry> {
