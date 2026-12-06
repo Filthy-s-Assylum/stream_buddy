@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Search, User, Play, Home, Film, Tv, Download, LogOut } from "lucide-react"
+import { Search, User, Play, Home, Film, Tv, Download, LogOut, Cpu, Archive } from "lucide-react"
 import { TvModeToggle } from "@/components/TvMode"
 
 const navItems = [
@@ -13,6 +13,8 @@ const navItems = [
   { href: "/anime", label: "Anime", icon: Play },
   { href: "/kids", label: "Kids", icon: Film },
   { href: "/live", label: "Live TV", icon: Tv },
+  { href: "/archive", label: "Open Archive", icon: Archive },
+]
 ]
 
 function isActive(pathname: string, href: string) {
@@ -69,6 +71,17 @@ export default function Navbar() {
               </Link>
             )
           })}
+          {session?.user?.role === "admin" && (
+            <Link
+              href="/workers"
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition ${
+                isActive(pathname, "/workers") ? "bg-[#E50914]/20 text-red-300" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <Cpu size={17} aria-hidden="true" />
+              <span>Workers</span>
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -81,6 +94,16 @@ export default function Navbar() {
             }`}
           >
             <Search size={19} />
+          </Link>
+          <Link
+            href="/archive"
+            aria-label="Open public-domain archive"
+            title="Open public-domain archive"
+            className={`rounded-md p-2 transition md:hidden ${
+              isActive(pathname, "/archive") ? "bg-[#E50914]/20 text-red-300" : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Archive size={19} />
           </Link>
           <Link
             href="/downloads"
