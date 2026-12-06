@@ -15,7 +15,6 @@ const navItems = [
   { href: "/live", label: "Live TV", icon: Tv },
   { href: "/archive", label: "Open Archive", icon: Archive },
 ]
-]
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)
