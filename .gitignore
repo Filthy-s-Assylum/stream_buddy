@@ -21,7 +21,7 @@ venv/
 .env
 .env.local
 .env.*.local
-local.properties
+.local.properties
 keystore.properties
 *.jks
 *.keystore
@@ -50,3 +50,12 @@ tools/__pycache__/
 .DS_Store
 *.log
 *.hprof
+.next
+.out
+.vercel
+.dist
+.build
+.vercel
+.env*
+.run/
+.logs/

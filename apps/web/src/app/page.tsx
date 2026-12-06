@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Play, Plus, Clock, Film, Tv, Sparkles, Download, Compass } from "lucide-react"
 import type { Content } from "@/types"
-import { getCatalog, getContinueWatching } from "@/lib/content"
+import { getCatalog, getCollectionRows, getContinueWatching } from "@/lib/content"
 import { getSession } from "@/lib/auth/session"
 import { RowSection } from "@/components/RowSection"
 
@@ -11,6 +11,8 @@ const SHORTCUTS = [
   { href: "/movies", label: "Movies", icon: Film, tone: "from-red-900/70 to-red-500/10" },
   { href: "/series", label: "Series", icon: Tv, tone: "from-blue-900/70 to-blue-500/10" },
   { href: "/anime", label: "Anime", icon: Sparkles, tone: "from-purple-900/70 to-purple-500/10" },
+  { href: "/kids", label: "Kids", icon: Sparkles, tone: "from-pink-900/70 to-pink-500/10" },
+  { href: "/live", label: "Live TV", icon: Tv, tone: "from-orange-900/70 to-orange-500/10" },
   { href: "/browse", label: "Browse all", icon: Compass, tone: "from-emerald-900/70 to-emerald-500/10" },
   { href: "/downloads", label: "Downloads", icon: Download, tone: "from-amber-900/70 to-amber-500/10" },
 ]
@@ -18,16 +20,18 @@ const SHORTCUTS = [
 export default async function HomePage() {
   const session = await getSession()
 
-  const [trending, newest, movies, series, anime, continueWatching] = await Promise.all([
+  const [editorial, trending, newest, movies, series, anime, kids, continueWatching] = await Promise.all([
+    getCollectionRows("home", 12),
     getCatalog({ sort: "rating", limit: 12 }),
     getCatalog({ sort: "newest", limit: 12 }),
     getCatalog({ type: "movie", sort: "newest", limit: 12 }),
     getCatalog({ type: "series", sort: "newest", limit: 12 }),
     getCatalog({ type: "anime", sort: "newest", limit: 12 }),
+    getCatalog({ type: "kids", sort: "newest", limit: 12 }),
     session ? getContinueWatching(session.userId, 12) : Promise.resolve([] as Content[]),
   ])
 
-  const featured = trending[0] || newest[0] || null
+  const featured = editorial[0]?.items[0] || trending[0] || newest[0] || null
 
   return (
     <div className="min-h-screen bg-bg">
@@ -54,7 +58,7 @@ export default async function HomePage() {
               Full catalogue
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
             {SHORTCUTS.map((shortcut) => {
               const Icon = shortcut.icon
               return (
@@ -79,11 +83,27 @@ export default async function HomePage() {
           contents={continueWatching}
           href="/browse"
         />
-        <RowSection title="Trending Now" contents={trending} href="/browse?sort=rating" />
-        <RowSection title="New on FlameTv" contents={newest} href="/browse" />
-        <RowSection title="Movies" contents={movies} href="/movies" />
-        <RowSection title="Series" contents={series} href="/series" />
-        <RowSection title="Anime" contents={anime} href="/anime" />
+
+        {editorial.length > 0 ? (
+          editorial.map((row) => (
+            <RowSection
+              key={row.id}
+              title={row.title}
+              subtitle={row.subtitle || undefined}
+              contents={row.items}
+              href={row.more_path || undefined}
+            />
+          ))
+        ) : (
+          <>
+            <RowSection title="Trending Now" contents={trending} href="/browse?sort=rating" />
+            <RowSection title="New on FlameTv" contents={newest} href="/browse" />
+            <RowSection title="Movies" contents={movies} href="/movies" />
+            <RowSection title="Series" contents={series} href="/series" />
+            <RowSection title="Anime" contents={anime} href="/anime" />
+            <RowSection title="Kids" contents={kids} href="/kids" />
+          </>
+        )}
 
         {!featured && newest.length === 0 && (
           <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-text-muted">

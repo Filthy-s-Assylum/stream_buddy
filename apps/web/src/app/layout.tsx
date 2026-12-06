@@ -3,6 +3,7 @@ import type { Viewport } from "next"
 import "./globals.css"
 import Navbar from "@/components/Navbar"
 import { BottomNav } from "@/components/BottomNav"
+import { TvModeProvider } from "@/components/TvMode"
 
 export const metadata: Metadata = {
   title: "FlameTv — AI-Powered Streaming",
@@ -31,9 +32,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body className="h-full antialiased bg-bg text-text">
-        <Navbar />
-        <main className="pb-16 md:pb-0">{children}</main>
-        <BottomNav />
+        <TvModeProvider>
+          <Navbar />
+          <main className="pb-16 md:pb-0">{children}</main>
+          <BottomNav />
+        </TvModeProvider>
       </body>
     </html>
   )

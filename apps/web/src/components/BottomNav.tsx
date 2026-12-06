@@ -7,8 +7,8 @@ import { Home, Film, Search, Download, User } from "lucide-react"
 const items = [
   { href: "/", label: "Home", icon: Home },
   { href: "/movies", label: "Movies", icon: Film },
+  { href: "/live", label: "Live", icon: Film },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/downloads", label: "Downloads", icon: Download },
   { href: "/profile", label: "Profile", icon: User },
 ]
 

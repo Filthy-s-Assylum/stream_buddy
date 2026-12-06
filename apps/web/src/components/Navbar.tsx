@@ -4,12 +4,15 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Search, User, Play, Home, Film, Tv, Download, LogOut } from "lucide-react"
+import { TvModeToggle } from "@/components/TvMode"
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
   { href: "/movies", label: "Movies", icon: Film },
   { href: "/series", label: "Series", icon: Tv },
   { href: "/anime", label: "Anime", icon: Play },
+  { href: "/kids", label: "Kids", icon: Film },
+  { href: "/live", label: "Live TV", icon: Tv },
 ]
 
 function isActive(pathname: string, href: string) {
@@ -69,6 +72,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
+          <TvModeToggle />
           <Link
             href="/search"
             aria-label="Search"

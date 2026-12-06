@@ -13,6 +13,8 @@ interface DownloadRow {
   downloaded_at: Date | null
   file_path: string | null
   file_size_bytes: number | null
+  mime_type: string | null
+  error: string | null
   created_at: Date
   title: string
   type: string
@@ -40,7 +42,7 @@ export default async function DownloadsPage() {
       await setUserContext(client, session.userId)
       const result = await client.query(
         `SELECT d.id, d.content_id, d.status, d.downloaded_at, d.file_path,
-                d.file_size_bytes, d.created_at,
+                d.file_size_bytes, d.mime_type, d.error, d.created_at,
                 c.title, c.type, c.poster, c.hls_url, c.stream_url, c.magnet_url,
                 c.caption_url, c.caption_languages
          FROM downloads d

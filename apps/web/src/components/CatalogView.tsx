@@ -9,6 +9,7 @@ const TYPE_TABS: { label: string; type: CatalogType; path: string }[] = [
   { label: "Movies", type: "movie", path: "/movies" },
   { label: "Series", type: "series", path: "/series" },
   { label: "Anime", type: "anime", path: "/anime" },
+  { label: "Kids", type: "kids", path: "/kids" },
 ]
 
 const SORTS: { label: string; value: CatalogSort }[] = [

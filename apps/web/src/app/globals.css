@@ -74,6 +74,46 @@ html, body {
   isolation: isolate;
 }
 
+/* 10-foot / TV focus model */
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+a, button, input, select, textarea, [tabindex]:not([tabindex="-1"]) {
+  scroll-margin: 96px;
+}
+.tv-focus-ring:focus-visible {
+  outline: 4px solid #fff;
+  box-shadow: 0 0 0 6px rgba(229,9,20,.65);
+}
+
+html[data-tv="on"] body {
+  font-size: 18px;
+}
+
+html[data-tv="on"] :focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgba(229, 9, 20, 0.65);
+}
+
+html[data-tv="on"] a,
+html[data-tv="on"] button,
+html[data-tv="on"] input,
+html[data-tv="on"] select {
+  min-height: 44px;
+}
+
+html[data-tv="on"] .max-w-6xl {
+  max-width: 92rem;
+}
+
+html[data-tv="on"] nav a,
+html[data-tv="on"] nav button {
+  font-size: 0.95rem;
+}
+
 /* Fullscreen video support */
 :fullscreen .bg-bg,
 :-webkit-full-screen .bg-bg,

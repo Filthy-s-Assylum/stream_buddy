@@ -169,3 +169,36 @@ export interface Episode {
   created_at: string
   updated_at: string
 }
+
+export interface Track {
+  label: string
+  lang?: string | null
+  language?: string | null
+}
+
+export interface Collection {
+  id: string
+  slug: string
+  title: string
+  subtitle: string | null
+  tab: string
+  sort_order: number
+  more_path: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface CollectionRow {
+  id: string
+  slug: string
+  title: string
+  subtitle: string | null
+  tab: string
+  sort_order: number
+  more_path: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  items: Content[]
+}

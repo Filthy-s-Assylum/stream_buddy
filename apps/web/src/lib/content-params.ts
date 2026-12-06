@@ -37,5 +37,5 @@ export function parseCatalogFilters(searchParams: SearchParams): ParsedCatalogFi
 
 export function parseType(value: string | string[] | undefined): CatalogType {
   const type = firstParam(value)
-  return type === "movie" || type === "series" || type === "anime" ? type : "all"
+  return type === "movie" || type === "series" || type === "anime" || type === "kids" ? type : "all"
 }

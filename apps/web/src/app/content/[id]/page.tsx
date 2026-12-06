@@ -1,32 +1,44 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { Calendar, Clock, Play, ShieldCheck, Star } from "lucide-react"
-import { getContentById, getProgress, getRelated, isInWatchlist } from "@/lib/content"
+import { getContentById, getEpisodes, getProgress, getRelated, isInWatchlist } from "@/lib/content"
 import { getSession } from "@/lib/auth/session"
 import { PlayerWithProgress } from "@/components/player/PlayerWithProgress"
 import { DownloadButton } from "@/components/DownloadButton"
 import { WatchlistButton } from "@/components/WatchlistButton"
 import { RowSection } from "@/components/RowSection"
+import { EpisodeList } from "@/components/EpisodeList"
 
 export const dynamic = "force-dynamic"
 
 export default async function ContentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ episode?: string }>
 }) {
   const { id } = await params
+  const { episode: requestedEpisodeId } = await searchParams
   const content = await getContentById(id)
   if (!content) notFound()
 
   const session = await getSession()
-  const [saved, progress, related] = await Promise.all([
+  const [saved, progress, related, episodes] = await Promise.all([
     session ? isInWatchlist(session.userId, id) : Promise.resolve(false),
     session ? getProgress(session.userId, id) : Promise.resolve(null),
     getRelated(id, content.genres ?? [], content.type, 12),
+    content.type === "series" ? getEpisodes(id) : Promise.resolve([]),
   ])
 
-  const streamUrl = content.hls_url || content.stream_url || ""
+  const selectedEpisode = episodes.find((episode) => episode.id === requestedEpisodeId) ?? episodes[0] ?? null
+  const playback = selectedEpisode ?? content
+  const streamUrl = playback.hls_url || playback.stream_url || ""
+  const playbackMagnet = selectedEpisode ? selectedEpisode.magnet_url : content.magnet_url
+  const playbackCaption = selectedEpisode ? selectedEpisode.caption_url : content.caption_url
+  const playbackTitle = selectedEpisode
+    ? `${content.title} · S${String(selectedEpisode.season).padStart(2, "0")}E${String(selectedEpisode.episode).padStart(2, "0")} · ${selectedEpisode.title}`
+    : content.title
   const resumeAt =
     progress && !progress.completed && progress.position_seconds > 10
       ? progress.position_seconds
@@ -118,27 +130,37 @@ export default async function ContentPage({
 
         <div id="player" className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            {streamUrl || content.magnet_url ? (
+            {selectedEpisode && (
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-text-muted">
+                <span className="rounded bg-surface-2 px-2 py-0.5 text-xs font-semibold text-text">
+                  S{String(selectedEpisode.season).padStart(2, "0")}E
+                  {String(selectedEpisode.episode).padStart(2, "0")}
+                </span>
+                <span className="truncate">{selectedEpisode.title}</span>
+              </div>
+            )}
+
+            {streamUrl || playbackMagnet ? (
               <PlayerWithProgress
                 contentId={id}
                 src={streamUrl || undefined}
                 type={streamUrl.endsWith(".m3u8") ? "hls" : "direct"}
                 startAt={resumeAt}
-                magnetUrl={content.magnet_url || undefined}
+                magnetUrl={playbackMagnet || undefined}
                 sources={[
-                  ...(content.hls_url ? [{ kind: "hls" as const, url: content.hls_url, label: "HLS" }] : []),
-                  ...(content.stream_url
-                    ? [{ kind: "direct" as const, url: content.stream_url, label: "Direct" }]
+                  ...(playback.hls_url ? [{ kind: "hls" as const, url: playback.hls_url, label: "HLS" }] : []),
+                  ...(playback.stream_url
+                    ? [{ kind: "direct" as const, url: playback.stream_url, label: "Direct" }]
                     : []),
-                  ...(content.magnet_url
-                    ? [{ kind: "torrent" as const, url: content.magnet_url, label: "P2P" }]
+                  ...(playbackMagnet
+                    ? [{ kind: "torrent" as const, url: playbackMagnet, label: "P2P" }]
                     : []),
                 ]}
                 poster={content.poster || undefined}
-                title={content.title}
+                title={playbackTitle}
                 captions={
-                  content.caption_url
-                    ? [{ label: "English", src: content.caption_url, lang: "en" }]
+                  playbackCaption
+                    ? [{ label: "English", src: playbackCaption, lang: "en" }]
                     : []
                 }
               />
@@ -148,10 +170,18 @@ export default async function ContentPage({
               </div>
             )}
 
-            {content.caption_url && (
+            {playbackCaption && (
               <p className="mt-2 text-xs text-text-muted">
                 Captions available ({content.caption_languages.join(", ") || "English"})
               </p>
+            )}
+
+            {episodes.length > 0 && (
+              <EpisodeList
+                contentId={id}
+                episodes={episodes}
+                activeEpisodeId={selectedEpisode?.id}
+              />
             )}
           </div>
 

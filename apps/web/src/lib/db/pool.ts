@@ -98,7 +98,8 @@ export async function getClient(): Promise<PoolClient | null> {
  * Call this after acquiring a client when serving an authenticated request.
  */
 export async function setUserContext(client: PoolClient, userId: string) {
-  await client.query("SET app.current_user_id = $1", [userId])
+  // SET does not accept bind parameters, so use set_config().
+  await client.query("select set_config('app.current_user_id', $1, false)", [userId])
 }
 
 /**

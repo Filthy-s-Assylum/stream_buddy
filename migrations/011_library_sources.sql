@@ -38,7 +38,7 @@ create policy content_sources_write_service on public.content_sources
 
 -- Seed catalogue -----------------------------------------------------------
 insert into public.content
-  (source_hash, title, description, type, license, source_url, poster, backdrop_url,
+  (source_hash, title, description, type, license, source_url, poster, backdrop,
    attribution, duration_minutes, rating, year, genres, tags, mood,
    magnet_url, hls_url, stream_url, caption_languages)
 values
@@ -53,7 +53,7 @@ values
    'magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c&dn=Big+Buck+Bunny&tr=udp%3A%2F%2Fexplodie.org%3A6969&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337&tr=wss%3A%2F%2Ftracker.webtorrent.dev',
    'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
    'https://archive.org/download/big_buck_bunny_202603/big_buck_bunny.mp4',
-   array['en']),
+   ARRAY['en']),
 
   ('seed:sintel',
    'Sintel',
@@ -66,7 +66,7 @@ values
    'magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Sintel&tr=udp%3A%2F%2Fexplodie.org%3A6969&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337&tr=wss%3A%2F%2Ftracker.webtorrent.dev',
    null,
    'https://archive.org/download/sintel-open-movie-by-blender/Sintel%20-%20Open%20Movie%20by%20Blender.mp4',
-   array['en']),
+   ARRAY['en']),
 
   ('seed:cosmos-laundromat',
    'Cosmos Laundromat: First Cycle',
@@ -78,7 +78,7 @@ values
    array['Animation','Sci-Fi','Drama'], array['open movie','blender','pilot'], array['surreal','funny','philosophical'],
    null, null,
    'https://archive.org/download/cosmos-laundromat-first-cycle/Cosmos%20Laundromat%20-%20First%20Cycle.mp4',
-   array['en']),
+   ARRAY['en']),
 
   ('seed:the-general',
    'The General',
@@ -90,7 +90,7 @@ values
    array['Comedy','Action','Silent'], array['silent','buster keaton','classic'], array['adventurous','funny','classic'],
    null, null,
    'https://archive.org/download/TheGeneral1926/The_General_1926_720p_512kb.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:his-girl-friday',
    'His Girl Friday',
@@ -102,7 +102,7 @@ values
    array['Comedy','Romance','Drama'], array['screwball','classic','newspaper'], array['witty','fast-paced','romantic'],
    null, null,
    'https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:detour',
    'Detour',
@@ -114,7 +114,7 @@ values
    array['Film-Noir','Crime','Drama'], array['noir','classic','road'], array['dark','tense','fatalistic'],
    null, null,
    'https://archive.org/download/Detour/Detour_512kb.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:house-on-haunted-hill',
    'House on Haunted Hill',
@@ -126,7 +126,7 @@ values
    array['Horror','Mystery'], array['vincent price','classic','haunted house'], array['spooky','campy','tense'],
    null, null,
    'https://archive.org/download/house_on_haunted_hill/house_on_haunted_hill.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:little-shop-of-horrors',
    'The Little Shop of Horrors',
@@ -138,7 +138,7 @@ values
    array['Comedy','Horror'], array['roger corman','cult','classic'], array['campy','dark','funny'],
    null, null,
    'https://archive.org/download/TheLittleShopOfHorrors/The%20Little%20Shop%20of%20Horrors.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:nosferatu',
    'Nosferatu',
@@ -150,7 +150,7 @@ values
    array['Horror','Fantasy','Silent'], array['silent','vampire','expressionist'], array['eerie','gothic','dreamlike'],
    null, null,
    'https://archive.org/download/nosferatu_202504/Nosferatu.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:night-of-the-living-dead',
    'Night of the Living Dead',
@@ -162,7 +162,7 @@ values
    array['Horror','Thriller','Drama'], array['zombie','romero','classic'], array['terrifying','claustrophobic','bleak'],
    null, null,
    'https://archive.org/download/night-of-the-living-dead-1968-720p/Night%20of%20the%20Living%20Dead%20%281968%29%20720p.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:a-trip-to-the-moon',
    'A Trip to the Moon',
@@ -174,7 +174,7 @@ values
    array['Sci-Fi','Fantasy','Short'], array['melies','silent','classic'], array['whimsical','dreamlike','historic'],
    null, null,
    'https://archive.org/download/atriptothemoonfullcolorizedfilmwithairsmusic360p/A%20trip%20to%20the%20Moon%20full%20colorized%20film%20with%20Air%27s%20music_%28360p%29.mp4',
-   array[]),
+   ARRAY[]::text[]),
 
   ('seed:pioneer-one',
    'Pioneer One',
@@ -186,7 +186,7 @@ values
    array['Sci-Fi','Drama','Mystery'], array['web series','crowdfunded','mars'], array['mysterious','thoughtful','tense'],
    null, null,
    'https://archive.org/download/pioneer-one/data/season%201/01.mp4',
-   array['en'])
+   ARRAY['en'])
 on conflict (source_hash) do update set
   title = excluded.title,
   description = excluded.description,
@@ -194,7 +194,7 @@ on conflict (source_hash) do update set
   license = excluded.license,
   source_url = excluded.source_url,
   poster = excluded.poster,
-  backdrop_url = excluded.backdrop_url,
+  backdrop = excluded.backdrop,
   attribution = excluded.attribution,
   duration_minutes = excluded.duration_minutes,
   rating = excluded.rating,

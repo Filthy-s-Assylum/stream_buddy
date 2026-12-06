@@ -1,6 +1,5 @@
 import { query, queryWithUser } from "@/lib/db/pool"
-import { aiEnabled, cosineSimilarity, embedText } from "@/lib/ai"
-import type { Content, ContentSource, ContentType, LiveChannel, EpgEntry } from "@/types"
+import type { Collection, CollectionRow, Content, ContentType, Episode, EpgEntry, LiveChannel, Track } from "@/types"
 
 /**
  * Shared catalogue helpers, modelled on the NETFLY scan in
@@ -9,16 +8,19 @@ import type { Content, ContentSource, ContentType, LiveChannel, EpgEntry } from 
  */
 
 export const CONTENT_COLUMNS = `id, source_hash, title, description, type, license,
-  source_url, poster, backdrop_url, attribution, duration_minutes, rating, year,
-  genres, tags, mood, magnet_url, hls_url, stream_url, embedding, caption_url,
-  caption_languages, is_reported, is_removed, removed_at, removed_reason,
-  created_at, updated_at`
+  source_url, poster, backdrop, logo, attribution, duration_minutes, rating, year, genres, tags, mood,
+  audio_tracks, subtitle_tracks, certificate, region, runtime_seconds, network, featured,
+  magnet_url, hls_url, stream_url, embedding, caption_url, caption_languages,
+  is_reported, is_removed, removed_at, removed_reason, created_at, updated_at`
+
+/** Same columns, qualified with the `c` alias for queries that join `content`. */
+const CONTENT_COLUMNS_C = CONTENT_COLUMNS.split(",")
+  .map((column) => `c.${column.trim()}`)
+  .join(", ")
 
 export type CatalogSort = "newest" | "oldest" | "rating" | "title"
 
-export type CatalogType = ContentType | "all"
-
-export type CollectionTab = "home" | "movie" | "series" | "anime" | "kids"
+export type CatalogType = ContentType | "kids" | "all"
 
 export interface CatalogFilters {
   type?: CatalogType | null
@@ -51,6 +53,8 @@ export function mapContent(row: ContentRow): Content {
     tags: row.tags ?? [],
     mood: row.mood ?? [],
     caption_languages: row.caption_languages ?? [],
+    audio_tracks: normaliseTracks(row.audio_tracks),
+    subtitle_tracks: normaliseTracks(row.subtitle_tracks),
   } as Content
 }
 
@@ -60,6 +64,23 @@ const ORDER_BY: Record<CatalogSort, string> = {
   rating:
     "case when rating ~ '^[0-9]+(\\.[0-9]+)?$' then rating::numeric end desc nulls last, created_at desc",
   title: "title asc",
+}
+
+function normaliseTracks(value: unknown): Track[] {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .map((item) => ({
+        lang: String(item.lang ?? item.language ?? "und"),
+        label: String(item.label ?? item.lang ?? item.language ?? "Track"),
+        src: item.src ? String(item.src) : undefined,
+        kind: item.kind === "hls" || item.kind === "direct" ? item.kind : undefined,
+      }))
+  }
+  if (typeof value === "string") {
+    try { return normaliseTracks(JSON.parse(value)) } catch { return [] }
+  }
+  return []
 }
 
 function normaliseType(type: CatalogFilters["type"]): string | null {
@@ -104,63 +125,6 @@ export async function getContentById(id: string): Promise<Content | null> {
     [id]
   )
   return rows.length ? mapContent(rows[0]) : null
-}
-
-/** Verified playback/download locations for a title, preferred first. */
-export async function getContentSources(contentId: string): Promise<ContentSource[]> {
-  const rows = await query<ContentSource>(
-    `SELECT id, content_id, kind, url, label, quality, language, priority,
-            is_verified, status_code, content_type, file_size_bytes, checked_at
-     FROM content_sources
-     WHERE content_id = $1
-     ORDER BY priority ASC, created_at ASC`,
-    [contentId]
-  )
-  return rows
-}
-
-export interface SearchResult {
-  items: Content[]
-  /** True when the result was ranked by embeddings instead of text matching. */
-  ai: boolean
-}
-
-/**
- * Search with embeddings when OpenAI is configured, always falling back to
- * the text query so search still works on a device with no API key.
- */
-export async function searchCatalog(filters: CatalogFilters = {}): Promise<SearchResult> {
-  const q = filters.q?.trim() || ""
-  if (!q) return { items: await getCatalog(filters), ai: false }
-
-  if (aiEnabled()) {
-    const embedding = await embedText(q)
-    if (embedding) {
-      const rows = await query<ContentRow & { embedding?: number[] | null }>(
-        `SELECT ${CONTENT_COLUMNS}
-         FROM content
-         WHERE is_removed = false AND embedding IS NOT NULL
-         LIMIT 500`
-      )
-      const type = normaliseType(filters.type)
-      const scored = rows
-        .filter((row) => !type || row.type === type)
-        .map((row) => ({
-          row,
-          score:
-            0.6 * cosineSimilarity(embedding, row.embedding ?? []) +
-            0.25 * (row.title?.toLowerCase().includes(q.toLowerCase()) ? 1 : 0) +
-            0.15 * ((row.genres ?? []).some((g) => q.toLowerCase().includes(g.toLowerCase())) ? 1 : 0),
-        }))
-        .filter((entry) => entry.score > 0.35)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, Math.min(Math.max(filters.limit ?? 60, 1), 100))
-        .map((entry) => mapContent(entry.row))
-      if (scored.length > 0) return { items: scored, ai: true }
-    }
-  }
-
-  return { items: await getCatalog(filters), ai: false }
 }
 
 export interface CatalogFacets {
@@ -264,37 +228,6 @@ export async function getRelated(
   type: ContentType,
   limit = 12
 ): Promise<Content[]> {
-  // Prefer embedding similarity when the worker has embedded the catalogue.
-  if (aiEnabled()) {
-    try {
-      const [seed] = await query<{ embedding: number[] | null }>(
-        `SELECT embedding FROM content WHERE id = $1 LIMIT 1`,
-        [contentId]
-      )
-      if (seed?.embedding?.length) {
-        const candidates = await query<ContentRow & { embedding?: number[] | null }>(
-          `SELECT ${CONTENT_COLUMNS}
-           FROM content
-           WHERE is_removed = false AND id <> $1 AND embedding IS NOT NULL
-           LIMIT 200`,
-          [contentId]
-        )
-        const ranked = candidates
-          .map((row) => ({
-            row,
-            score: cosineSimilarity(seed.embedding as number[], row.embedding ?? []),
-          }))
-          .filter((entry) => entry.score > 0.2)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, limit)
-          .map((entry) => mapContent(entry.row))
-        if (ranked.length > 0) return ranked
-      }
-    } catch {
-      // fall through to genre matching
-    }
-  }
-
   if (genres.length > 0) {
     const rows = await query<ContentRow>(
       `SELECT ${CONTENT_COLUMNS}
@@ -319,136 +252,92 @@ export async function getRelated(
   return rows.map(mapContent)
 }
 
-/** Live IPTV channels + current EPG entries, modelled on NETFLY /channels & /epgs APIs. */
-export interface LiveData {
-  channels: LiveChannel[]
-  epg: EpgEntry[]
-}
 
-export async function getLiveData(): Promise<LiveData> {
-  const channels = await query<any>(
-    `SELECT id, slug, name, group_title, logo, epg_id, stream_url, is_active, sort_order, created_at, updated_at
-     FROM live_channels
-     WHERE is_active = true
-     ORDER BY sort_order`
-  )
-  const epg = await query<any>(
-    `SELECT id, channel_id, title, description, starts_at, ends_at, created_at, updated_at
-     FROM epg_entries
-     ORDER BY channel_id, starts_at`
-  )
+// ---------------------------------------------------------------------------
+// Editorial collections (NETFLY api_collection/list equivalent)
+// ---------------------------------------------------------------------------
 
-  return {
-    channels: channels.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      group_title: row.group_title,
-      logo: row.logo,
-      epg_id: row.epg_id,
-      stream_url: row.stream_url,
-      is_active: row.is_active,
-      sort_order: row.sort_order,
-      created_at: row.created_at,
-      updated_at: row.updated_at
-    })),
-    epg: epg.map((row) => ({
-      id: row.id,
-      channel_id: row.channel_id,
-      title: row.title,
-      description: row.description,
-      starts_at: row.starts_at,
-      ends_at: row.ends_at,
-      created_at: row.created_at,
-      updated_at: row.updated_at
-    }))
-  }
-}
+export type CollectionTab = "home" | "movie" | "series" | "anime" | "kids"
 
-export interface CollectionRow {
-  id: string
-  slug: string
-  title: string
-  subtitle?: string | null
-  tab: string
-  sort_order: number
-  more_path?: string | null
-  is_active: boolean
-  created_at: string
-  updated_at: string
-  items: Content[]
-}
-
-export interface EpisodeRow {
-  id: string
-  content_id: string
-  season: number
-  episode: number
-  title: string
-  description?: string | null
-  still_url?: string | null
-  runtime_seconds?: number | null
-  hls_url?: string | null
-  stream_url?: string | null
-  magnet_url?: string | null
-  caption_url?: string | null
-  caption_languages?: string[]
-  air_date?: string | null
-  created_at: string
-  updated_at: string
-}
-
-export async function getCollectionRows(
-  tab: "home" | "movie" | "series" | "anime" | "kids",
-  limit = 24
-): Promise<CollectionRow[]> {
+/**
+ * Read server-driven rails. Falls back to generated rows when the editorial
+ * tables are empty (fresh install before migrations/008 is applied).
+ */
+export async function getCollectionRows(tab: CollectionTab, limit = 12): Promise<CollectionRow[]> {
   try {
-    const collections = await query<any>(
-      `SELECT id, slug, title, subtitle, tab, sort_order, more_path, is_active, created_at, updated_at
+    const collections = await query<Collection>(
+      `SELECT id, slug, title, subtitle, tab, sort_order, more_path, is_active
        FROM collections
        WHERE is_active = true AND tab = $1
-       ORDER BY sort_order
+       ORDER BY sort_order, title
        LIMIT 20`,
       [tab]
     )
+    if (collections.length === 0) return []
 
-    const result: CollectionRow[] = []
-    for (const c of collections) {
-      const items = await query<any>(
-        `SELECT ci.content_id, ci.sort_order, c.id, c.source_hash, c.title, c.description, c.type, c.license, c.source_url,
-               c.poster, c.backdrop_url, c.attribution, c.duration_minutes, c.rating, c.year,
-               c.genres, c.tags, c.mood, c.magnet_url, c.hls_url, c.stream_url,
-               c.caption_url, c.caption_languages, c.is_reported, c.is_removed, c.created_at, c.updated_at
+    const rows = await Promise.all(collections.map(async (collection) => {
+      const items = await query<ContentRow>(
+        `SELECT ${CONTENT_COLUMNS_C}
          FROM collection_items ci
          JOIN content c ON c.id = ci.content_id
          WHERE ci.collection_id = $1 AND c.is_removed = false
          ORDER BY ci.sort_order
          LIMIT $2`,
-        [c.id, limit]
+        [collection.id, limit]
       )
-      result.push({
-        ...c,
-        items: items.map(mapContent)
-      })
-    }
-    return result
+      return { ...collection, items: items.map(mapContent) }
+    }))
+
+    return rows.filter((row) => row.items.length > 0)
   } catch {
     return []
   }
 }
 
-export async function getEpisodes(contentId: string): Promise<EpisodeRow[]> {
+export async function getEpisodes(contentId: string): Promise<Episode[]> {
   try {
-    return await query<any>(
-      `SELECT id, content_id, season, episode, title, description, still_url, runtime_seconds,
-              hls_url, stream_url, magnet_url, caption_url, caption_languages, air_date,
-              created_at, updated_at
+    const rows = await query<Record<string, unknown>>(
+      `SELECT id, content_id, season, episode, title, description, still_url,
+              runtime_seconds, hls_url, stream_url, magnet_url, caption_url,
+              caption_languages, air_date
        FROM episodes
        WHERE content_id = $1
        ORDER BY season, episode`,
       [contentId]
     )
+    return rows.map((row) => ({
+      ...row,
+      caption_languages: Array.isArray(row.caption_languages) ? row.caption_languages as string[] : [],
+      air_date: row.air_date ? new Date(String(row.air_date)).toISOString().slice(0, 10) : null,
+    })) as Episode[]
   } catch {
     return []
+  }
+}
+
+export async function getLiveData(): Promise<{ channels: LiveChannel[]; epg: EpgEntry[] }> {
+  try {
+    const [channelRows, epgRows] = await Promise.all([
+      query<Record<string, unknown>>(
+        `SELECT id, slug, name, group_title, logo, epg_id, stream_url, is_active, sort_order
+         FROM live_channels WHERE is_active = true ORDER BY sort_order, name LIMIT 300`
+      ),
+      query<Record<string, unknown>>(
+        `SELECT id, channel_id, title, description, starts_at, ends_at
+         FROM epg_entries
+         WHERE starts_at < now() + interval '12 hours' AND ends_at > now() - interval '2 hours'
+         ORDER BY starts_at LIMIT 2000`
+      ),
+    ])
+    return {
+      channels: channelRows as unknown as LiveChannel[],
+      epg: epgRows.map((row) => ({
+        ...row,
+        starts_at: new Date(String(row.starts_at)).toISOString(),
+        ends_at: new Date(String(row.ends_at)).toISOString(),
+      })) as EpgEntry[],
+    }
+  } catch {
+    return { channels: [], epg: [] }
   }
 }

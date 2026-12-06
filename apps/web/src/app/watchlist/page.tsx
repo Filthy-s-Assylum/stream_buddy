@@ -83,10 +83,12 @@ export default async function WatchlistPage() {
     stream_url: r.stream_url,
     caption_url: r.caption_url,
     caption_languages: r.caption_languages || [],
+    audio_tracks: Array.isArray(r.audio_tracks) ? r.audio_tracks : [],
+    subtitle_tracks: Array.isArray(r.subtitle_tracks) ? r.subtitle_tracks : [],
     is_reported: r.is_reported,
     is_removed: r.is_removed,
     created_at: r.created_at ? r.created_at.toISOString() : "",
-    updated_at: "",
+    updated_at: r.updated_at ? r.updated_at.toISOString() : "",
   }))
 
   return (
