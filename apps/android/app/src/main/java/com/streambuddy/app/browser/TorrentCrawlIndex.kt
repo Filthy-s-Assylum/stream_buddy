@@ -45,7 +45,7 @@ object TorrentCrawlIndex {
         collected
     }
 
-    private fun fetchLinks(client: OkHttpClient, pageUrl: String): List<ScrapedLink> {
+    private suspend fun fetchLinks(client: OkHttpClient, pageUrl: String): List<ScrapedLink> {
         return PageLinkScraper.scrape(pageUrl).getOrElse { emptyList() }
     }
 
@@ -64,7 +64,7 @@ object TorrentCrawlIndex {
             } catch (e: Exception) {
                 null
             }
-        }.distinct().take(20)
+        }.distinct().take(20).toList()
     }
 
     fun search(query: String): List<Entry> {
